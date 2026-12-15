@@ -1,0 +1,59 @@
+services:
+  model-download:
+    image: python:3.12-slim
+    volumes:
+      - models:/models
+    environment:
+      - HF_HUB_ENABLE_HF_TRANSFER=1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        F=/models/Q4_K_M/Cyber-Frost-35B-Q4_K_M.gguf
+        D=/models/DFlash2/Cyber-Frost-35B-DFlash2-Q4_K_M.gguf
+        if [ -f "$$F" ] && [ -f "$$D" ]; then echo "models already present"; exit 0; fi
+        pip install -q -U "huggingface_hub[hf_transfer]"
+        hf download freakyskittle/Cyber-Frost-35B-GGUF \
+          --include "Q4_K_M/*" \
+          --include "DFlash2/Cyber-Frost-35B-DFlash2-Q4_K_M.gguf" \
+          --local-dir /models
+    restart: "no"
+
+  cyberfrost:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    container_name: cyberfrost
+    restart: unless-stopped
+    depends_on:
+      model-download:
+        condition: service_completed_successfully
+    ports:
+      - "8080:8080"
+    volumes:
+      - models:/models:ro
+    command: >
+      -m /models/Q4_K_M/Cyber-Frost-35B-Q4_K_M.gguf
+      --host 0.0.0.0 --port 8080
+      -c 262144 --parallel 1
+      -ngl 99 --cpu-moe
+      -ot "per_layer_token_embd=CPU"
+      --load-mode none
+      --moe-cache-mib 1536
+      --moe-cache-cpu-share 0.95
+      -fa on -ctk q4_0 -ctv q4_0
+      -b 2048 -ub 512
+      -t 8
+      --jinja
+      --fit off
+      --spec-type draft-mtp
+      --spec-draft-n-max 2
+      --spec-draft-n-ubatch 64
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  models:
