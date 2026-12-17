@@ -2,7 +2,9 @@
 
 Run [Cyber-Frost-35B](https://huggingface.co/freakyskittle/Cyber-Frost-35B-GGUF) locally with Docker + llama.cpp, tuned for an **NVIDIA RTX 4070 Laptop GPU (8 GB VRAM)** with CPU offloading for the parts that don't fit.
 
-The `docker-compose.yml` in this repo does everything: it downloads the GGUF weights once into a named Docker volume, then serves them via llama.cpp's OpenAI-compatible server on port 8080.
+The `docker-compose.yml` in this directory is the llama.cpp server. It downloads the GGUF weights once into a named Docker volume, then serves them on port 8080.
+
+The faster server for this laptop is [strata/](strata/README.md): Strata, the Cyber-Frost 4-bit pack, and DFlash2. It has its own compose file and its own volumes. Both stacks publish port 8080, so run one at a time.
 
 ## Hardware notes (RTX 4070 Mobile)
 

@@ -1,0 +1,7 @@
+# Machine-local Strata settings. Copy strata/.env.example to strata/.env.
+strata/.env
+
+# Resume files from strata/download.py, and bytecode if it is run on the host.
+*.part
+__pycache__/
+*.py[cod]

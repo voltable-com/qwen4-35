@@ -1,0 +1,34 @@
+# Separate from the llama.cpp stack in the parent directory.
+# Start from this directory: docker compose up -d --build
+services:
+  cyberfrost-strata:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cyberfrost-strata:0.2.32
+    container_name: cyberfrost-strata
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${HOST:-0.0.0.0}:${HOST_PORT:-8090}:${PORT:-8080}"
+    volumes:
+      - strata-models:/models
+      - strata-data:/data
+    shm_size: 2gb
+    stop_grace_period: 120s
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  strata-models:
+  strata-data:
