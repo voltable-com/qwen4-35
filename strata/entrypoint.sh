@@ -33,7 +33,7 @@ PLE_URL="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/252c8a4e6592f
 TRUNK_BYTES=24125226112
 PLE_BYTES=11520258240
 
-echo "Fetching Cyber-Frost UD-Q4_K_XL (about 36 GB on the first start)."
+echo "Fetching Cyber-Frost UD-Q4_K_XL into /models (reuse if the files are already the expected size)."
 "$PY" /usr/local/bin/cyberfrost-strata-download.py "$TRUNK_URL" "$SHARD1" "$TRUNK_BYTES"
 "$PY" /usr/local/bin/cyberfrost-strata-download.py "$PLE_URL" "$SHARD2" "$PLE_BYTES"
 

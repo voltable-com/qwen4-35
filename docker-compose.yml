@@ -2,7 +2,7 @@ services:
   model-download:
     image: python:3.12-slim
     volumes:
-      - models:/models
+      - ./models:/models
     environment:
       - HF_HUB_ENABLE_HF_TRANSFER=1
     entrypoint: ["/bin/sh", "-c"]
@@ -11,7 +11,12 @@ services:
         set -e
         F=/models/Q4_K_M/Cyber-Frost-35B-Q4_K_M.gguf
         D=/models/DFlash2/Cyber-Frost-35B-DFlash2-Q4_K_M.gguf
-        if [ -f "$$F" ] && [ -f "$$D" ]; then echo "models already present"; exit 0; fi
+        FS=33504618272
+        DS=240357792
+        if [ -f "$$F" ] && [ "$$(stat -c %s "$$F")" = "$$FS" ] && [ -f "$$D" ] && [ "$$(stat -c %s "$$D")" = "$$DS" ]; then
+          echo "models already present in ./models"
+          exit 0
+        fi
         pip install -q -U "huggingface_hub[hf_transfer]"
         hf download freakyskittle/Cyber-Frost-35B-GGUF \
           --include "Q4_K_M/*" \
@@ -29,7 +34,7 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - models:/models:ro
+      - ./models:/models:ro
     command: >
       -m /models/Q4_K_M/Cyber-Frost-35B-Q4_K_M.gguf
       --host 0.0.0.0 --port 8080
@@ -54,6 +59,3 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
-
-volumes:
-  models:

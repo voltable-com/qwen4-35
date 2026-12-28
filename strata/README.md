@@ -13,7 +13,7 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-The first start downloads about 36 GB (the trunk and the PLE table) into the `strata-models` volume, then builds the pack and fetches the DFlash2 drafter into `strata-data`. Later starts reuse both. The Qwen engine is copied onto `strata-data` and downloaded again only when that copy is missing.
+The first start downloads about 36 GB (the trunk and the PLE table) into [`../models/`](../models/), then builds the pack and fetches the DFlash2 drafter into `strata-data`. Later starts reuse any file already in `../models/` at the expected size. The Qwen engine is copied onto `strata-data` and downloaded again only when that copy is missing.
 
 OpenAI-compatible API, no key when `API_KEY` is empty:
 
@@ -35,14 +35,15 @@ Stop without deleting weights:
 docker compose down
 ```
 
-`docker compose down -v` also deletes the model, the pack, and the cached engine.
+`docker compose down -v` deletes the pack and the cached engine. Weights stay in `../models/`.
 
 ## Settings that matter
 
 | Variable | Role |
 |---|---|
-| `CONTEXT` | 131072. Lower it if the card runs out of memory. |
+| `CONTEXT` | 262144. Lower it if the card runs out of memory. |
 | `KV` | `int8`. |
+| `VISION` | `cpu`. Pictures are read on the CPU so the 8 GB card keeps its expert cache. |
 | `DRAFTING` | `dflash2`. One request at a time. |
 | `LOOP` | `off`. `on` runs the block twice per token. |
 | `EFFORT` | `high`. `xhigh` uses more tokens, not fewer tok/s. |

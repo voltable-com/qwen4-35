@@ -1,0 +1,36 @@
+# Separate from the llama.cpp stack and from strata/.
+# Start from this directory: docker compose up -d --build
+# Host port 8081 so this can sit beside a stack already on 8080.
+services:
+  cyberfrost-basalt-ada:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cyberfrost-basalt-ada:0.10.0-ada.2
+    container_name: cyberfrost-basalt-ada
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${HOST:-0.0.0.0}:${HOST_PORT:-8081}:${PORT:-8080}"
+    volumes:
+      - basalt-ada-engine:/engine
+      - ../models:/models
+      - basalt-ada-data:/data
+    shm_size: 2gb
+    stop_grace_period: 120s
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  basalt-ada-engine:
+  basalt-ada-data:

@@ -2,9 +2,9 @@
 
 Run [Cyber-Frost-35B](https://huggingface.co/freakyskittle/Cyber-Frost-35B-GGUF) locally with Docker + llama.cpp, tuned for an **NVIDIA RTX 4070 Laptop GPU (8 GB VRAM)** with CPU offloading for the parts that don't fit.
 
-The `docker-compose.yml` in this directory is the llama.cpp server. It downloads the GGUF weights once into a named Docker volume, then serves them on port 8080.
+The `docker-compose.yml` in this directory is the llama.cpp server. It downloads the GGUF weights once into [`models/`](models/), then serves them on port 8080. If those files are already there at the expected size, the download step reuses them.
 
-The faster server for this laptop is [strata/](strata/README.md): Strata, the Cyber-Frost 4-bit pack, and DFlash2. It has its own compose file and its own volumes. Both stacks publish port 8080, so run one at a time.
+The faster server for this laptop is [strata/](strata/README.md): Strata, the Cyber-Frost 4-bit pack, and DFlash2. [basalt-ada/](basalt-ada/README.md) is the Basalt-Ada recipe. All three read and write the same [`models/`](models/) directory. llama.cpp and Strata both publish port 8080, so run one GPU stack at a time.
 
 ## Hardware notes (RTX 4070 Mobile)
 
@@ -33,7 +33,7 @@ The faster server for this laptop is [strata/](strata/README.md): Strata, the Cy
    sudo systemctl restart docker
    ```
 
-3. ~24 GB disk for the model weights (stored in the `models` Docker volume).
+3. Disk for the model weights, stored in [`models/`](models/).
 
 ## Usage
 
@@ -44,7 +44,7 @@ cd /home/toni/Apps/Qwen4-35
 docker compose up -d
 ```
 
-The first run downloads the model (both the standard Q4_K_M and the DFlash2 speculative-decoding variant). Subsequent runs reuse the volume. Watch progress with:
+The first run downloads the model (both the standard Q4_K_M and the DFlash2 speculative-decoding variant) into `models/`. Later runs reuse those files when the sizes match. Watch progress with:
 
 ```bash
 docker compose logs -f model-download
@@ -68,8 +68,7 @@ There is also a built-in web chat UI at `http://localhost:8080`.
 ### 3. Stop
 
 ```bash
-docker compose down          # stops containers, keeps model weights in the volume
-docker compose down -v       # also deletes the downloaded models
+docker compose down          # stops containers, keeps weights in ./models
 ```
 
 ## Tuning for your laptop

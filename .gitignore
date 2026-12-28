@@ -1,7 +1,13 @@
 # Machine-local Strata settings. Copy strata/.env.example to strata/.env.
 strata/.env
 
-# Resume files from strata/download.py, and bytecode if it is run on the host.
+# Machine-local Basalt-Ada settings. Copy basalt-ada/.env.example to basalt-ada/.env.
+basalt-ada/.env
+
+# Shared weight cache. Recipes download here once and reuse files that already match.
+models/
+
+# Resume files from download.py, and bytecode if it is run on the host.
 *.part
 __pycache__/
 *.py[cod]
