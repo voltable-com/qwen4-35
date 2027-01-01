@@ -1,23 +1,14 @@
-# Cyber-Frost 35B on Basalt-Ada
+# Qwen4-35B-A3B STQ 4.0 bpw on Basalt-Ada
 
-Basalt-Ada server for this laptop: RTX 4070 Laptop (8 GB, `sm_89`) and Ryzen 7 8845HS. It serves Xylolabs Cyber-Frost Q5_K_M after converting that GGUF into a `.basalt` pack. The llama.cpp stack in the parent directory and the Strata stack in `strata/` are separate. Host port comes from `.env`.
+Basalt-Ada `v0.12.0-ada.3` server for this laptop: RTX 4070 Laptop (8 GB, `sm_89`), Ryzen 7 8845HS (`AVX-512 VNNI`), and 89 GiB RAM. It serves the prebuilt `florian862-art/Qwen4-35B-A3B-STQ-Basalt` (`Qwen4-35B-A3B-STQ-4.000bpw-24GB-v4.basalt`) pack directly without GGUF conversion.
 
-Xylolabs Q4_K_M cannot load on this engine: layer 0 mixes Q5_K gate, Q4_K up, and Q6_K down, and Basalt-Ada has no kernel for that triple. Q5_K_M keeps gate and up on the same type in every layer, and those pairs are covered.
-
-On an RTX 4070 Laptop 8 GB, Basalt-Ada with stock Qwen4-35B-A3B Q4_K_M measured **74.8 tok/s** prose and **127.4 tok/s** code ([issue 73](https://github.com/KurrynDev13/Basalt-Ada/issues/73), v0.8.0-ada.1, `spec 4`, `--ple-io direct`, thinking off, one run each). Cyber-Frost is the same `qwen4exp` architecture. Q5_K_M is a step up in quality and a larger file. This machine has not been timed on this recipe yet.
-
-Xylolabs Q5_K_M mean KL is **0.0279** and top-1 **93.86%** against Cyber-Frost BF16. Xylolabs Q4_K_M is **0.0496** / **91.73%**. The parent llama.cpp compose uses freakyskittle Q4_K_M, mean KL **0.119**. Current Strata serve is Cyber-Frost UD-Q4_K_XL, about 70 tok/s on this laptop.
+The parent `docker-compose.yml` is llama.cpp and `strata/` is the Strata server. Run one GPU stack at a time so they do not contend for the 8 GB card.
 
 ## Why this recipe
 
-| Candidate | Quality | 8 GB laptop decode | Fit on this machine |
-|---|---|---|---|
-| Basalt-Ada + Q5_K_M | Q5_K_M, better KL than Q4_K_M | same engine class as the 74.8 tok/s Q4_K_M report | Yes, after conversion |
-| Current Strata Cyber-Frost UD-Q4_K_XL | UD-Q4_K_XL | about 70 tok/s here | Already running in `strata/` |
-| Mistral 5 Nano / NemoChonk 95B MXFP4 | Quality weights fit in 89 GB RAM | about 30–37 tok/s ordinary decode on 8 GB | Fits, misses 60 tok/s |
-| DeepSeek-V4.1-Flash-1214 IQ1_S / IQ1_M | ISTA 98.9% / 100.2% recovery | about 1–17 tok/s on nearby cards | Backbone 104–121 GB does not fit in 89 GB RAM |
-
-IQ4_XS, IQ3, IQ2, and the 2.5 bpw STQ pack are faster or smaller and a quality step down from Q4.
+- **Direct-from-BF16 STQ-Trellis v4 pack (`30.29 GiB`):** `15.15 GiB` STQ experts, `dense_i8`, `head_i8`, `hc_fp8`, `IQ4_NL` PLE (`10.73 GiB`), `DFlash 2` drafter, `MTP`, and `BF16` vision in one self-contained `.basalt` file.
+- **Basalt-Ada `v0.12.0-ada.3`:** Adds Ada (`sm_89`) STQ/W18 kernel optimizations, `v0.11.0+` CUDA Graphs / fused sampling / AVX-512 VNNI CPU pool, and `--no-ui` headless API mode.
+- **`--ple-io ram` + `--kv int8` + `--vision dynamic`:** Keeps the `10.73 GiB` PLE table in RAM (ample headroom in 89 GiB) for faster decode while preserving 256K context (`kv-resident=20480` in VRAM + RAM streaming) and zero idle VRAM vision overhead.
 
 ## Run
 
@@ -28,23 +19,17 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-The first start downloads the Basalt-Ada v0.10.0-ada.2 Linux archive and converter sources into the engine volume, and the 41.0 GB Q5_K_M GGUF plus the BF16 vision projector into [`../models/`](../models/). The converted `.basalt` pack is written there too, with `--compat-bf16` so the BF16 PLE convolution weights can be stored. Basalt-Ada's GGUF converter drops the next-n block (`blk.40`), so the pack then gets the Cyber-Frost DFlash2 drafter (`Blackfrost-AI/Cyber-Frost-35B-DFlash2`) attached as its `dflash2` section. Later starts reuse any of those files that already match the expected size. An interrupted GGUF download resumes from the `.part` file.
+The first start downloads `Basalt-Ada v0.12.0-ada.3` into the `basalt-ada-engine` volume and `Qwen4-35B-A3B-STQ-4.000bpw-24GB-v4.basalt` into `../models/`, verifying SHA-256 checksums for both. Subsequent starts reuse the existing files.
 
-Stop the llama.cpp container first if it is holding the GPU:
-
-```bash
-docker stop cyberfrost
-```
-
-`HOST` in `.env` is the address Docker publishes. `0.0.0.0` is every interface. Without an API key, a name such as `slim.local` must be listed in `ALLOWED_HOSTS`. Localhost and IP addresses are already allowed.
+If `/data/api_key` exists in the `basalt-ada-data` volume, Basalt requires `Authorization: Bearer <key>` on `/v1/*`.
 
 OpenAI-compatible API:
 
 ```bash
-curl http://127.0.0.1:8081/v1/chat/completions \
+curl http://127.0.0.1:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "cyber-frost",
+    "model": "qwen4-35b-a3b",
     "messages": [{"role": "user", "content": "Say hello in one sentence."}],
     "reasoning_effort": "none"
   }'
@@ -56,18 +41,21 @@ Stop without deleting weights:
 docker compose down
 ```
 
-`docker compose down -v` deletes the engine cache. Weights and the converted pack stay in `../models/`.
+`docker compose down -v` deletes the engine cache and `/data` volume (including `/data/api_key`). Model weights stay in `../models/`.
 
-## Settings that matter
+## Settings
 
-| Variable | Role |
-|---|---|
-| `CONTEXT` | 262144. int8 KV with `KV_RESIDENT=20480` streams the cache past VRAM. |
-| `KV` | `int8`. |
-| `KV_RESIDENT` | 20480. Basalt-Ada's Qwen4 minimum for streamed KV. |
-| `SPEC` | `8`. DFlash2 drafting. `0` turns drafting off. |
-| `PREFILL` | 4096. Prompt chunk size. |
-| `PLE_IO` | `direct`. Keeps the n-gram table on the SSD so idle sleep can free VRAM. |
-| `VISION` | `off`, `cpu`, `dynamic`, or a GPU number. `on` is treated as `cpu` so pictures do not take the expert cache. |
-| `HOST_PORT` | 8081. |
-| `ALLOWED_HOSTS` | Comma-separated Host names Basalt will answer. Localhost and IPs are already allowed. Default `slim.local`, which is the name the Gateway uses. |
+| Variable | Default | Role |
+|---|---|---|
+| `MODEL_ALIAS` | `qwen4-35b-a3b` | OpenAI model ID exposed at `/v1/models`. |
+| `CONTEXT` | `262144` | 256K context with streamed `int8` KV cache. |
+| `KV` | `int8` | KV cache quantization. |
+| `KV_RESIDENT` | `20480` | Resident KV cells in VRAM (Basalt-Ada's Qwen4 minimum for streamed KV). |
+| `SPEC` | `8` | DFlash 2 speculative drafting (`0` disables drafting). |
+| `PREFILL` | `4096` | Prompt chunk size (or `auto`). |
+| `PLE_IO` | `ram` | Locks the `10.73 GiB` PLE table in RAM (`direct` reads from SSD if RAM is tight). |
+| `VISION` | `dynamic` | Loads vision projector on demand (`off`, `cpu`, `dynamic`, or GPU index). |
+| `VRAM_RESERVE_MIB` | `512` | Headroom left for display/desktop so the expert cache never overshoots 8 GB. |
+| `NO_UI` | `true` | Passes `--no-ui` to run headless API-only. |
+| `HOST_PORT` | `8080` (`.env`) / `8081` (`.env.example`) | Published host port. |
+| `ALLOWED_HOSTS` | `slim.local` | Comma-separated Host names allowed in addition to localhost and IPs. |

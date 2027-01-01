@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: cyberfrost-basalt-ada:0.10.0-ada.2
+    image: cyberfrost-basalt-ada:0.12.0-ada.3
     container_name: cyberfrost-basalt-ada
     restart: unless-stopped
     env_file:

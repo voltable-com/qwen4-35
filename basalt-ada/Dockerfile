@@ -1,4 +1,4 @@
-# Basalt-Ada v0.10.0-ada.2 runtime for the RTX 4070 Laptop (sm_89).
+# Basalt-Ada v0.12.0-ada.3 runtime for the RTX 4070 Laptop (sm_89).
 # The engine archive is fetched on first start into the engine volume.
 FROM nvidia/cuda:13.0.2-runtime-ubuntu24.04
 
